@@ -1,0 +1,180 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn();
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTravelerType(val) {
+      return val is string && val in ['students', 'employees', 'everyone'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'travelerType', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'email', 'travelerType', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.fullName is string
+        && data.fullName.size() >= 1 && data.fullName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3 && data.email.size() <= 160
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidTravelerType(data.travelerType)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTripPlan(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'destination', 'departureDate', 'returnDate',
+          'transportMode', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'destination', 'departureDate', 'returnDate',
+          'transportMode', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 2 && data.title.size() <= 120
+        && data.destination is string
+        && data.destination.size() >= 2 && data.destination.size() <= 120
+        && data.departureDate is string
+        && data.departureDate.size() == 10
+        && data.departureDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.returnDate is string
+        && data.returnDate.size() == 10
+        && data.returnDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.transportMode is string
+        && data.transportMode in ['flight', 'rail', 'bus', 'car']
+        && data.status is string
+        && data.status in ['planned', 'booked', 'completed']
+        && data.notes is string
+        && data.notes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContactUs(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fullName', 'email', 'travelerType', 'subject', 'message', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fullName', 'email', 'travelerType', 'subject', 'message', 'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && (
+          (isSignedIn() && data.ownerId == request.auth.uid)
+          || (!isSignedIn() && data.ownerId == 'guest')
+        )
+        && data.fullName is string
+        && data.fullName.size() >= 1 && data.fullName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3 && data.email.size() <= 160
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidTravelerType(data.travelerType)
+        && data.subject is string
+        && data.subject.size() >= 1 && data.subject.size() <= 140
+        && data.message is string
+        && data.message.size() >= 10 && data.message.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    // User Profiles: strict owner-only get/create/update; no list queries
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'travelerType', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Digital Trip Plans: owner-scoped CRUD with terminal status lock
+    match /trips/{tripId} {
+      allow get: if isValidId(tripId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(tripId)
+        && isVerifiedUser()
+        && isValidTripPlan(incoming())
+        && incoming().status == 'planned'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(tripId)
+        && isVerifiedUser()
+        && isValidTripPlan(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'completed'
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'destination', 'departureDate', 'returnDate', 'transportMode', 'notes', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+      allow delete: if isValidId(tripId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Contact Us Submissions: public or authenticated creation; owner-only read
+    match /contactus/{messageId} {
+      allow get: if isValidId(messageId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(messageId)
+        && isValidContactUs(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

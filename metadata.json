@@ -1,0 +1,6 @@
+{
+  "name": "travel50X",
+  "description": "Digital travel planning and itinerary management mobile app for students, employees, and travelers everywhere.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

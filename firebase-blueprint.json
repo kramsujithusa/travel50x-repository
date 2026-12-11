@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated traveler profile with traveler category and contact email.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the traveler."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Verified email address of the user."
+        },
+        "travelerType": {
+          "type": "string",
+          "enum": ["students", "employees", "everyone"],
+          "description": "Primary traveler segment."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "fullName", "email", "travelerType", "createdAt", "updatedAt"]
+    },
+    "TripPlan": {
+      "title": "TripPlan",
+      "description": "Digital trip booking and itinerary record owned by a traveler.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the trip owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Short title for the trip."
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Destination city or region."
+        },
+        "departureDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Departure date in YYYY-MM-DD format."
+        },
+        "returnDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Return date in YYYY-MM-DD format."
+        },
+        "transportMode": {
+          "type": "string",
+          "enum": ["flight", "rail", "bus", "car"],
+          "description": "Primary mode of travel."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planned", "booked", "completed"],
+          "description": "Lifecycle status of the trip."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Itinerary notes, confirmation details, or schedule reminders."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the trip was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the trip was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "destination",
+        "departureDate",
+        "returnDate",
+        "transportMode",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactUs": {
+      "title": "ContactUs",
+      "description": "Contact form inquiry stored in the contactus collection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the sender, or 'guest' for public visitors."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Full name of the sender."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Contact email address."
+        },
+        "travelerType": {
+          "type": "string",
+          "enum": ["students", "employees", "everyone"],
+          "description": "Traveler category."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Inquiry subject line."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000,
+          "description": "Inquiry message body."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the inquiry was created."
+        }
+      },
+      "required": ["ownerId", "fullName", "email", "travelerType", "subject", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private traveler profile documents keyed by Firebase Auth UID."
+    },
+    "/trips/{tripId}": {
+      "schema": {
+        "$ref": "#/entities/TripPlan"
+      },
+      "description": "Traveler-owned trip bookings and digital itineraries."
+    },
+    "/contactus/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ContactUs"
+      },
+      "description": "Contact Us form submissions from visitors and authenticated travelers."
+    }
+  }
+}
