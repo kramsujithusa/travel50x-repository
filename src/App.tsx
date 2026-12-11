@@ -13,12 +13,14 @@ import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { auth, googleProvider } from './firebase';
 import { AboutPage } from './pages/AboutPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AssistantPage } from './pages/AssistantPage';
 import { ContactPage } from './pages/ContactPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { HomePage } from './pages/HomePage';
 import { SignInPage } from './pages/SignInPage';
 import { SignUpPage } from './pages/SignUpPage';
+import { isAdminUser } from './lib/admin';
 import { ensureUserProfile } from './services/travelService';
 import type { PageRoute, SessionUser, TravelerSegment } from './types';
 
@@ -30,6 +32,7 @@ const VALID_ROUTES: PageRoute[] = [
   'signin',
   'signup',
   'dashboard',
+  'admin',
 ];
 
 function getRouteFromHash(): PageRoute {
@@ -279,7 +282,7 @@ export default function App() {
   const handleSignOut = async () => {
     await signOut(auth);
     setCurrentUser(null);
-    if (currentPage === 'dashboard') {
+    if (currentPage === 'dashboard' || currentPage === 'admin') {
       handleNavigate('home');
     }
   };
@@ -321,6 +324,48 @@ export default function App() {
               onNavigate={handleNavigate}
               onSignOut={handleSignOut}
             />
+          ) : (
+            <SignInPage
+              onNavigate={handleNavigate}
+              onGoogleSignIn={() => handleGoogleAuth()}
+              onEmailSignIn={handleEmailSignIn}
+              onResendActivation={handleResendActivation}
+              accountActivated={accountActivated}
+              authReady={authReady}
+              currentUser={currentUser}
+            />
+          )
+        )}
+        {currentPage === 'admin' && (
+          !authReady ? (
+            <section className="py-16 text-center text-sm text-slate-600">
+              Checking administrator permissions...
+            </section>
+          ) : currentUser ? (
+            isAdminUser(currentUser) ? (
+              <AdminDashboardPage
+                currentUser={currentUser}
+                authReady={authReady}
+                onNavigate={handleNavigate}
+                onSignOut={handleSignOut}
+              />
+            ) : (
+              <section className="max-w-xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+                <h1 className="font-display text-2xl font-bold text-slate-900">
+                  Administrator Access Restricted
+                </h1>
+                <p className="text-sm text-slate-600">
+                  Only the travel50X project administrator can access this dashboard.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('dashboard')}
+                  className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors cursor-pointer"
+                >
+                  Return to My Dashboard
+                </button>
+              </section>
+            )
           ) : (
             <SignInPage
               onNavigate={handleNavigate}

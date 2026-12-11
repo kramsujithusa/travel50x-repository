@@ -1,18 +1,10 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-const firebaseConfig = {
-  apiKey: 'AIzaSyA4UvciMyQvsRoSMU34MXRPR-8tRYMMHAo',
-  authDomain: 'travel50x.firebaseapp.com',
-  projectId: 'travel50x',
-  storageBucket: 'travel50x.firebasestorage.app',
-  messagingSenderId: '51957611740',
-  appId: '1:51957611740:web:f43887a143edb9fb9b4819',
-  measurementId: 'G-5RPT19HNBZ',
-};
+import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 

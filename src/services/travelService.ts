@@ -310,3 +310,129 @@ export function subscribeToUserInquiries(
     }
   );
 }
+
+export function subscribeToAllUsersAdmin(
+  onUsers: (items: { uid: string; fullName: string; email: string; travelerType: TravelerSegment }[]) => void,
+  onError: (error: Error) => void
+): Unsubscribe {
+  const path = 'users';
+  const usersQuery = query(collection(db, path), limit(100));
+
+  return onSnapshot(
+    usersQuery,
+    (snapshot) => {
+      const items = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data() as {
+          uid?: string;
+          fullName?: string;
+          email?: string;
+          travelerType?: TravelerSegment;
+        };
+        return {
+          uid: data.uid || docSnap.id,
+          fullName: data.fullName || 'Traveler',
+          email: data.email || '',
+          travelerType: data.travelerType || 'everyone',
+        };
+      });
+      items.sort((a, b) => a.fullName.localeCompare(b.fullName));
+      onUsers(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeToAllTripsAdmin(
+  onTrips: (trips: TripPlan[]) => void,
+  onError: (error: Error) => void
+): Unsubscribe {
+  const path = 'trips';
+  const tripsQuery = query(collection(db, path), limit(100));
+
+  return onSnapshot(
+    tripsQuery,
+    (snapshot) => {
+      const items: TripPlan[] = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data() as Omit<TripPlan, 'id'>;
+        return {
+          id: docSnap.id,
+          ownerId: data.ownerId,
+          title: data.title,
+          destination: data.destination,
+          departureDate: data.departureDate,
+          returnDate: data.returnDate,
+          transportMode: data.transportMode,
+          status: data.status,
+          notes: data.notes,
+        };
+      });
+      items.sort((a, b) => a.departureDate.localeCompare(b.departureDate));
+      onTrips(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeToAllInquiriesAdmin(
+  onInquiries: (items: ContactInquiry[]) => void,
+  onError: (error: Error) => void
+): Unsubscribe {
+  const path = 'contactus';
+  const inquiriesQuery = query(collection(db, path), limit(100));
+
+  return onSnapshot(
+    inquiriesQuery,
+    (snapshot) => {
+      const items: ContactInquiry[] = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data() as Omit<ContactInquiry, 'id'>;
+        return {
+          id: docSnap.id,
+          ownerId: data.ownerId,
+          fullName: data.fullName,
+          email: data.email,
+          travelerType: data.travelerType,
+          subject: data.subject,
+          message: data.message,
+        };
+      });
+      onInquiries(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export async function deleteContactInquiryAdmin(messageId: string): Promise<void> {
+  const path = `contactus/${messageId}`;
+  try {
+    await deleteDoc(doc(db, 'contactus', messageId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteUserProfileAdmin(uid: string): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}

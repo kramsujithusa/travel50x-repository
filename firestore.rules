@@ -31,6 +31,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'ramsujithkandula8177@gmail.com';
+    }
+
     function isValidTravelerType(val) {
       return val is string && val in ['students', 'employees', 'everyone'];
     }
@@ -41,7 +47,6 @@ service cloud.firestore {
         && data.uid is string
         && data.uid.size() >= 1 && data.uid.size() <= 128
         && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
-        && data.uid == request.auth.uid
         && data.fullName is string
         && data.fullName.size() >= 1 && data.fullName.size() <= 100
         && data.email is string
@@ -64,7 +69,6 @@ service cloud.firestore {
         && data.ownerId is string
         && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
         && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
-        && data.ownerId == request.auth.uid
         && data.title is string
         && data.title.size() >= 2 && data.title.size() <= 120
         && data.destination is string
@@ -112,69 +116,73 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    // User Profiles: strict owner-only get/create/update; no list queries
+    // User Profiles: owner get/create/update; verified admin get/list/update/delete
     match /users/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
-      allow list: if false;
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
       allow create: if isValidId(userId)
         && isOwner(userId)
         && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
-        && isOwner(userId)
+        && (isOwner(userId) || isAdmin())
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'travelerType', 'updatedAt']);
-      allow delete: if false;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
     }
 
-    // Digital Trip Plans: owner-scoped CRUD with terminal status lock
+    // Digital Trip Plans: owner-scoped CRUD with terminal status lock + verified admin management
     match /trips/{tripId} {
       allow get: if isValidId(tripId)
-        && isVerifiedUser()
-        && existing().ownerId == request.auth.uid;
-      allow list: if isVerifiedUser()
-        && existing().ownerId == request.auth.uid;
+        && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin()
+        || (isVerifiedUser() && existing().ownerId == request.auth.uid);
       allow create: if isValidId(tripId)
         && isVerifiedUser()
         && isValidTripPlan(incoming())
+        && incoming().ownerId == request.auth.uid
         && incoming().status == 'planned'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(tripId)
-        && isVerifiedUser()
         && isValidTripPlan(incoming())
-        && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && existing().status != 'completed'
         && (
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'title', 'destination', 'departureDate', 'returnDate', 'transportMode', 'notes', 'updatedAt'
-          ])
-          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && existing().ownerId == request.auth.uid
+            && existing().status != 'completed'
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'destination', 'departureDate', 'returnDate', 'transportMode', 'notes', 'updatedAt'
+              ])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+          )
         );
       allow delete: if isValidId(tripId)
-        && isVerifiedUser()
-        && existing().ownerId == request.auth.uid;
+        && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
     }
 
-    // Contact Us Submissions: public or authenticated creation; owner-only read
+    // Contact Us Submissions: public or authenticated creation; owner read; verified admin read/delete
     match /contactus/{messageId} {
       allow get: if isValidId(messageId)
-        && isSignedIn()
-        && existing().ownerId == request.auth.uid;
-      allow list: if isSignedIn()
-        && existing().ownerId == request.auth.uid;
+        && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin()
+        || (isSignedIn() && existing().ownerId == request.auth.uid);
       allow create: if isValidId(messageId)
         && isValidContactUs(incoming())
         && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if false;
+      allow delete: if isValidId(messageId) && isAdmin();
     }
   }
 }

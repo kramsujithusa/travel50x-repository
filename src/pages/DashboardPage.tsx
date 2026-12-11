@@ -8,10 +8,12 @@ import {
   Mail,
   Plus,
   Search,
+  ShieldCheck,
   Sparkles,
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
+import { isAdminUser } from '../lib/admin';
 import { BLUEPRINT_LIMITS } from '../lib/validation';
 import {
   createTripPlan,
@@ -362,6 +364,16 @@ export function DashboardPage({
             </nav>
 
             <div className="hidden lg:block pt-3 border-t border-slate-200 space-y-1">
+              {isAdminUser(currentUser) && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('admin')}
+                  className="w-full flex items-center gap-2.5 text-left px-3 min-h-[40px] text-sm font-semibold text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 text-blue-700 shrink-0" aria-hidden="true" />
+                  <span>Admin Dashboard</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onNavigate('assistant')}

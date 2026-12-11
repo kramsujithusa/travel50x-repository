@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
+import { isAdminUser } from '../lib/admin';
 import type { PageRoute, SessionUser } from '../types';
 
 interface NavbarProps {
@@ -11,15 +12,24 @@ interface NavbarProps {
 
 export function Navbar({ currentPage, onNavigate, currentUser, onSignOut }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const adminAccess = isAdminUser(currentUser);
 
   const navLinks: { id: PageRoute; label: string }[] = currentUser
-    ? [
-        { id: 'home', label: 'Home' },
-        { id: 'about', label: 'About' },
-        { id: 'contact', label: 'Contact' },
-        { id: 'assistant', label: 'AI Assistant' },
-        { id: 'dashboard', label: 'Dashboard' },
-      ]
+    ? adminAccess
+      ? [
+          { id: 'home', label: 'Home' },
+          { id: 'about', label: 'About' },
+          { id: 'assistant', label: 'AI Assistant' },
+          { id: 'dashboard', label: 'Dashboard' },
+          { id: 'admin', label: 'Admin' },
+        ]
+      : [
+          { id: 'home', label: 'Home' },
+          { id: 'about', label: 'About' },
+          { id: 'contact', label: 'Contact' },
+          { id: 'assistant', label: 'AI Assistant' },
+          { id: 'dashboard', label: 'Dashboard' },
+        ]
     : [
         { id: 'home', label: 'Home' },
         { id: 'about', label: 'About' },

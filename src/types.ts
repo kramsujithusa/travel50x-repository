@@ -5,7 +5,8 @@ export type PageRoute =
   | 'assistant'
   | 'signin'
   | 'signup'
-  | 'dashboard';
+  | 'dashboard'
+  | 'admin';
 
 export type TravelerSegment = 'students' | 'employees' | 'everyone';
 
@@ -19,6 +20,13 @@ export interface SessionUser {
   email: string;
   travelerType: TravelerSegment;
   emailVerified: boolean;
+}
+
+export interface AdminUserRecord {
+  uid: string;
+  fullName: string;
+  email: string;
+  travelerType: TravelerSegment;
 }
 
 export interface TripPlan {
